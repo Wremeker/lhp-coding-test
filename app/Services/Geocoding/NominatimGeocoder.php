@@ -27,15 +27,16 @@ class NominatimGeocoder
     }
 
     /**
-     * Reverse-geocode a single coordinate pair.
+     * Reverse-geocode a single coordinate pair. Lower zoom levels return
+     * coarser results (10 = city, 18 = building).
      */
-    public function reverse(float $latitude, float $longitude): ?GeocodedAddress
+    public function reverse(float $latitude, float $longitude, int $zoom = 18): ?GeocodedAddress
     {
         try {
             $response = Http::baseUrl($this->baseUrl)
                 ->timeout($this->timeout)
                 ->withHeaders(['User-Agent' => $this->userAgent])
-                ->get('/reverse', $this->query($latitude, $longitude));
+                ->get('/reverse', $this->query($latitude, $longitude, $zoom));
 
             return $this->parse($response);
         } catch (Throwable $e) {
@@ -103,13 +104,13 @@ class NominatimGeocoder
     /**
      * @return array<string, mixed>
      */
-    private function query(float $latitude, float $longitude): array
+    private function query(float $latitude, float $longitude, int $zoom = 18): array
     {
         return [
             'lat' => $latitude,
             'lon' => $longitude,
             'format' => 'jsonv2',
-            'zoom' => 18,
+            'zoom' => $zoom,
             'addressdetails' => 1,
         ];
     }

@@ -185,6 +185,49 @@ export function setInterest(ids: string[]): void {
     }
 }
 
+function csrfToken(): string {
+    const match = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/);
+
+    return match ? decodeURIComponent(match[1]) : '';
+}
+
+export interface RegisterAttendeeResult {
+    id: string;
+    already_registered: boolean;
+}
+
+export async function registerAttendee(
+    eventId: string,
+    name: string,
+    email: string,
+): Promise<RegisterAttendeeResult> {
+    const res = await fetch(`/events/${eventId}/attendees`, {
+        method: 'POST',
+        headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+            'X-XSRF-TOKEN': csrfToken(),
+        },
+        credentials: 'same-origin',
+        body: JSON.stringify({ name, email }),
+    });
+
+    if (res.status === 422) {
+        const body = (await res.json()) as { errors?: Record<string, string[]> };
+        const firstError = Object.values(body.errors ?? {})[0];
+
+        throw new Error(
+            Array.isArray(firstError) ? firstError[0] : 'Registration failed.',
+        );
+    }
+
+    if (!res.ok) {
+        throw new Error(`Registration failed (${res.status}).`);
+    }
+
+    return res.json() as Promise<RegisterAttendeeResult>;
+}
+
 /** Human label for an event's location, falling back to coordinates pre-geocoding. */
 export function locationLabel(e: DisplayEvent): string {
     const parts = [e.city, e.country].filter(Boolean);

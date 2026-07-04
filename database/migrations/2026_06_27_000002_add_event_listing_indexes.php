@@ -33,13 +33,25 @@ return new class extends Migration
             $table->index(['status', 'country', 'start_at'], 'events_status_country_start_at_index');
         });
 
-        // Name search — FULLTEXT so substring/keyword matching avoids a full scan.
-        DB::statement('ALTER TABLE events ADD FULLTEXT events_name_fulltext (name)');
+        // Name search — FULLTEXT on MySQL; plain index elsewhere (e.g. SQLite tests).
+        if (Schema::getConnection()->getDriverName() === 'mysql') {
+            DB::statement('ALTER TABLE events ADD FULLTEXT events_name_fulltext (name)');
+        } else {
+            Schema::table('events', function (Blueprint $table) {
+                $table->index('name', 'events_name_index');
+            });
+        }
     }
 
     public function down(): void
     {
-        DB::statement('ALTER TABLE events DROP INDEX events_name_fulltext');
+        if (Schema::getConnection()->getDriverName() === 'mysql') {
+            DB::statement('ALTER TABLE events DROP INDEX events_name_fulltext');
+        } else {
+            Schema::table('events', function (Blueprint $table) {
+                $table->dropIndex('events_name_index');
+            });
+        }
 
         Schema::table('events', function (Blueprint $table) {
             $table->dropIndex('events_status_start_at_index');

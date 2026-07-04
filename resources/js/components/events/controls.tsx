@@ -24,7 +24,7 @@ import {
 import { useEffect, useState } from 'react';
 import { EventCover } from '@/components/events/EventCover';
 import { EventTime } from '@/components/events/EventTime';
-import { fmtShortLocalDate } from '@/data/events-api';
+import { fmtShortLocalDate, registerAttendee } from '@/data/events-api';
 import { cn } from '@/lib/utils';
 
 /** A selected from–to date range (HeroUI/react-aria date values), or null when cleared. */
@@ -334,8 +334,8 @@ export function PriceFilter({
 /**
  * Registration modal (HeroUI Modal + TextField/Input + Button).
  *
- * Opens whenever `event` is set; UI-only — on submit it reports the registered
- * id back to the parent (which persists it to localStorage).
+ * Opens whenever `event` is set; persists registration via the API and reports
+ * the registered id back to the parent (which mirrors it to localStorage).
  */
 export function RegisterModal({
     event,
@@ -355,6 +355,7 @@ export function RegisterModal({
     const [form, setForm] = useState({ name: '', email: '' });
     const [error, setError] = useState('');
     const [tried, setTried] = useState(false);
+    const [processing, setProcessing] = useState(false);
 
     // Reset the form each time a different event opens the modal.
     useEffect(() => {
@@ -363,10 +364,11 @@ export function RegisterModal({
             setForm({ name: '', email: '' });
             setError('');
             setTried(false);
+            setProcessing(false);
         }
     }, [event?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    function submit() {
+    async function submit() {
         setTried(true);
         const name = form.name.trim();
         const email = form.email.trim();
@@ -383,9 +385,20 @@ export function RegisterModal({
             return;
         }
 
-        onRegistered(event.id);
+        setProcessing(true);
         setError('');
-        setSubmitted(true);
+
+        try {
+            await registerAttendee(event.id, name, email);
+            onRegistered(event.id);
+            setSubmitted(true);
+        } catch (err) {
+            setError(
+                err instanceof Error ? err.message : 'Registration failed.',
+            );
+        } finally {
+            setProcessing(false);
+        }
     }
 
     const nameInvalid = tried && !form.name.trim();
@@ -426,7 +439,7 @@ export function RegisterModal({
                                     <b className="text-zinc-900">
                                         {form.email}
                                     </b>{' '}
-                                    with tickets &amp; updates for{' '}
+                                    a confirmation and reminders for{' '}
                                     <b className="text-zinc-900">
                                         {event.title}
                                     </b>
@@ -522,13 +535,16 @@ export function RegisterModal({
                                             variant="primary"
                                             fullWidth
                                             onPress={submit}
+                                            isDisabled={processing}
                                             className="h-12 rounded-[13px] bg-sky-500 text-[15px] font-extrabold text-white shadow-lg shadow-sky-500/30"
                                         >
-                                            Join the list
+                                            {processing
+                                                ? 'Joining…'
+                                                : 'Join the list'}
                                         </Button>
                                         <p className="mt-3 text-center text-[11.5px] font-medium text-zinc-400">
-                                            No spam. One reminder before the
-                                            event, that's it.
+                                            No spam. Reminders 3 days and 24
+                                            hours before the event.
                                         </p>
                                     </div>
                                 </div>

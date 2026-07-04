@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\EventController as AdminEventController;
 use App\Http\Controllers\Admin\EventImageController as AdminEventImageController;
+use App\Http\Controllers\EventAttendeeController;
 use App\Http\Controllers\EventController;
 use App\Http\Controllers\EventImageController;
 use Illuminate\Support\Facades\Route;
@@ -12,6 +13,8 @@ Route::redirect('/', '/events')->name('home');
 Route::inertia('events', 'Events/Index')->name('events.index');
 Route::get('events/data', [EventController::class, 'index'])->name('events.data');
 Route::get('events/{event}', [EventController::class, 'show'])->name('events.show');
+Route::post('events/{event}/attendees', [EventAttendeeController::class, 'store'])
+    ->name('events.attendees.store');
 Route::post('events/{event}/images', [EventImageController::class, 'store'])
     ->middleware('auth')
     ->name('events.images.store');
